@@ -35,7 +35,7 @@ db_engine = get_engine(config.db_path)
 init_db(db_engine)
 
 logger.info(f"Whisper model size: {config.whisper_model_size}")
-workflow = compile_workflow(config, db_engine)
+workflow = compile_workflow(db_engine)
 audit_logger = AuditLogger(db_engine)
 
 def _process(audio, caller_id, department):
@@ -44,7 +44,7 @@ def _process(audio, caller_id, department):
 def _refresh():
     return get_observability_dashboard(db_engine)
 
-with gr.Blocks(title="Call Center Intelligence System", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="Call Center Intelligence System") as demo:
     gr.Markdown("# 🎯 Call Center Intelligence System\n*AI-Powered Multi-Agent Analysis Pipeline*")
     build_analyze_tab(_process)
     build_observability_tab(_refresh)

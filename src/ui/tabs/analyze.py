@@ -62,7 +62,6 @@ def build_analyze_tab(process_fn: Callable) -> dict[str, Any]:
             transcript_box = gr.Textbox(
                 label="📝 Transcript",
                 lines=15,
-                show_copy_button=True,
                 interactive=False,
             )
         
