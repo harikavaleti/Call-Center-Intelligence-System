@@ -1,0 +1,45 @@
+# =============================================================================
+# Call Center Intelligence System - Python Dependencies
+# =============================================================================
+# Install: pip install -r requirements.txt
+# =============================================================================
+
+# --- LLM Orchestration ---
+langgraph>=0.4.0                    # State machine with conditional routing
+langchain-core>=0.3.0               # Base LLM abstractions
+langchain-openai>=0.3.0             # OpenAI GPT-4o provider
+langchain-google-genai>=2.1.0       # Google Gemini 2.0 Flash provider
+langchain-groq>=0.3.0               # Groq Llama 3.3 70B provider
+langsmith>=0.2.0                    # Optional: LLM tracing & observability
+
+# --- Speech-to-Text ---
+faster-whisper>=1.1.0               # CTranslate2 Whisper (2-4x faster than vanilla)
+
+# --- Audio Processing ---
+mutagen>=1.47.0                     # Audio metadata extraction (MP3, FLAC, M4A)
+soundfile>=0.12.0                   # WAV file writing from numpy arrays
+numpy>=1.24.0                       # Audio array handling
+
+# --- Data Models & Validation ---
+pydantic>=2.0.0                     # 14 typed contracts between pipeline stages
+pydantic-settings>=2.0.0            # Settings management from env vars
+
+# --- Database ---
+sqlalchemy>=2.0.0                   # ORM for SQLite persistence
+
+# --- Web UI ---
+gradio>=5.0.0                       # Multi-tab web interface
+
+# --- PDF Reports ---
+reportlab>=4.0.0                    # Programmatic PDF generation
+
+# --- Configuration ---
+python-dotenv>=1.0.0                # Load .env files
+
+# --- Testing ---
+pytest>=8.0.0                       # Test framework
+pytest-cov>=4.0.0                   # Coverage reporting
+
+# --- Code Quality ---
+ruff>=0.8.0                         # Fast Python linter & formatter
+pre-commit>=3.0.0                   # Git hooks for linting
