@@ -169,12 +169,12 @@ class TestFormatQA:
             {
                 "description": "Agent did not verify identity",
                 "severity": "high",
-                "timestamp_reference": "02:15",
+                "timestamp_ref": "02:15",
             },
             {
                 "description": "Missing disclosure",
                 "severity": "medium",
-                "timestamp_reference": "05:30",
+                "timestamp_ref": "05:30",
             },
         ]
         result = format_qa(d)
@@ -186,7 +186,7 @@ class TestFormatQA:
     def test_critical_flag_icon(self):
         d = self._make_qa_dict()
         d["compliance_flags"] = [
-            {"description": "Data breach", "severity": "critical", "timestamp_reference": "01:00"},
+            {"description": "Data breach", "severity": "critical", "timestamp_ref": "01:00"},
         ]
         result = format_qa(d)
         assert "🔴" in result

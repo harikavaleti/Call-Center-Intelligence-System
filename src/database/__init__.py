@@ -1,1 +1,1 @@
-# Persistence: SQLAlchemy models, connection management
+"""Database layer — SQLAlchemy ORM models and connection management."""

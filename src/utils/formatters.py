@@ -184,7 +184,7 @@ def format_qa(data: dict[str, Any] | Any) -> str:
                 severity = f.get("severity", "low")
                 icon = severity_icons.get(severity, "❓")
                 desc = f.get("description", "N/A")
-                ref = f.get("timestamp_reference", "")
+                ref = f.get("timestamp_ref", "")
                 line = f"- {icon} **{severity.upper()}**: {desc}"
                 if ref:
                     line += f" *(at {ref})*"

@@ -301,7 +301,7 @@ class TestRunQAScoring:
             ComplianceFlag(
                 description="Agent did not verify customer identity",
                 severity="high",
-                timestamp_reference="02:15-02:45",
+                timestamp_ref="02:15-02:45",
             )
         ]
         mock_structured.invoke.return_value = _make_qa_result(flags=flags)
