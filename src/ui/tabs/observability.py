@@ -35,9 +35,9 @@ def build_observability_tab(refresh_fn: Callable) -> dict[str, Any]:
         
         with gr.Row():
             with gr.Column():
-                metrics_md = gr.Markdown(value="*Loading metrics...*")
+                metrics_md = gr.Markdown(value="*Click Refresh to load metrics*")
             with gr.Column():
-                langsmith_md = gr.Markdown(value="*Loading LangSmith status...*")
+                langsmith_md = gr.Markdown(value="*Click Refresh to check LangSmith status*")
         
         gr.Markdown("### 📜 Recent Audit Events (Last 20)")
         audit_table = gr.Dataframe(
@@ -51,14 +51,7 @@ def build_observability_tab(refresh_fn: Callable) -> dict[str, Any]:
             m, l, rows = refresh_fn()
             return m, l, rows
         
-        # Auto-refresh on tab select
-        obs_tab.select(
-            fn=do_refresh,
-            inputs=None,
-            outputs=[metrics_md, langsmith_md, audit_table],
-        )
-        
-        # Manual refresh button
+        # Manual refresh button only (no auto-refresh on tab select for speed)
         refresh_btn.click(
             fn=do_refresh,
             inputs=None,
