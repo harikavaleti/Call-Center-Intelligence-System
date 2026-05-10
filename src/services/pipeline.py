@@ -39,6 +39,14 @@ class PipelineResult:
     pdf_path: str | None = None
     json_path: str | None = None
     error: str | None = None
+    # Rich data for HTML rendering
+    _segments: list = field(default_factory=list)
+    _summary_obj: Any = None
+    _qa_obj: Any = None
+    _call_id: str = ""
+    _duration: float = 0.0
+    _pii_count: int = 0
+    _stage_timings: dict = field(default_factory=dict)
 
 
 def _cleanup_temp_files() -> None:
@@ -129,9 +137,21 @@ def process_call(
         status = final_state.get("status", "failed")
         result.status = status
         
+        # Extract call_id
+        intake = final_state.get("intake")
+        if intake:
+            result._call_id = getattr(intake, 'call_id', '')
+        
         # Format transcript
         transcription = final_state.get("transcription")
         if transcription:
+            result._segments = transcription.segments
+            result._duration = getattr(transcription, 'duration', 0) or 0
+            # Count PII items
+            import re
+            full_text = getattr(transcription, 'full_text', '') or ''
+            result._pii_count = len(re.findall(r'\[REDACTED_\w+\]', full_text))
+            
             lines = []
             for seg in transcription.segments:
                 ts = f"[{secs_to_mmss(seg.start)}-{secs_to_mmss(seg.end)}]"
@@ -142,6 +162,7 @@ def process_call(
         # Format summary
         summary = final_state.get("summary")
         if summary:
+            result._summary_obj = summary
             result.summary_md = format_summary(summary)
         elif status == "failed":
             error = final_state.get("error", "Unknown error")
@@ -151,7 +172,11 @@ def process_call(
         # Format QA
         qa_scores = final_state.get("qa_scores")
         if qa_scores:
+            result._qa_obj = qa_scores
             result.qa_md = format_qa(qa_scores)
+        
+        # Extract stage timings if available
+        result._stage_timings = final_state.get("stage_timings", {})
         
         # Generate downloadable files
         report = final_state.get("report")
