@@ -1,0 +1,45 @@
+# Secrets — never bake into image
+.env
+*.key
+
+# Runtime data — created at container startup
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/audio/
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Virtual environment — image uses its own pip install
+venv/
+.venv/
+env/
+
+# Test and dev tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Model cache — downloaded at runtime
+.cache/
+models/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
