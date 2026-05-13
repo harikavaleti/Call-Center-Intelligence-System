@@ -33,17 +33,22 @@ def _make_intake(passed: bool, error: str | None = None) -> IntakeResult:
     )
 
 
-def _make_qa(flags: list[ComplianceFlag] | None = None) -> QAScoreResult:
+def _make_qa(
+    flags: list[ComplianceFlag] | None = None,
+    compliance_score: int = 3,
+) -> QAScoreResult:
     dims = [
         QADimensionScore(dimension="professionalism", score=3, justification="OK"),
         QADimensionScore(dimension="empathy", score=3, justification="OK"),
         QADimensionScore(dimension="problem_resolution", score=3, justification="OK"),
-        QADimensionScore(dimension="compliance", score=3, justification="OK"),
+        QADimensionScore(dimension="compliance", score=compliance_score, justification="OK"),
         QADimensionScore(dimension="communication_clarity", score=3, justification="OK"),
     ]
+    # Recompute overall based on actual dimension scores
+    overall = (3 * 0.15) + (3 * 0.20) + (3 * 0.30) + (compliance_score * 0.20) + (3 * 0.15)
     return QAScoreResult(
         call_id="edge-test",
-        overall_score=3.0,
+        overall_score=round(overall, 2),
         dimensions=dims,
         compliance_flags=flags or [],
     )
@@ -137,3 +142,60 @@ class TestRouteAfterQA:
     def test_no_qa_routes_to_report(self):
         state = {}
         assert route_after_qa(state) == "report"
+
+    # =========================================================================
+    # Deterministic Compliance Score Escalation Tests
+    # =========================================================================
+
+    def test_compliance_score_1_routes_to_supervisor_even_without_critical_flag(self):
+        """
+        CRITICAL TEST: Compliance score of 1 MUST trigger supervisor review
+        even when the LLM didn't generate a critical-severity flag.
+        This is the deterministic safety net — mirrors the overall_score override philosophy.
+        """
+        # No flags at all, but compliance score is 1
+        state = {"qa_scores": _make_qa(flags=[], compliance_score=1)}
+        assert route_after_qa(state) == "supervisor_review"
+
+    def test_compliance_score_1_with_high_flag_routes_to_supervisor(self):
+        """Compliance=1 with only 'high' flags (not 'critical') still escalates."""
+        flags = [ComplianceFlag(
+            description="No identity verification performed",
+            severity="high",
+            timestamp_ref="00:00-00:59",
+        )]
+        state = {"qa_scores": _make_qa(flags=flags, compliance_score=1)}
+        assert route_after_qa(state) == "supervisor_review"
+
+    def test_compliance_score_2_without_critical_flag_routes_to_report(self):
+        """Compliance=2 without critical flags goes to normal report (not auto-escalated)."""
+        flags = [ComplianceFlag(
+            description="Missed disclosure step",
+            severity="medium",
+            timestamp_ref="01:30",
+        )]
+        state = {"qa_scores": _make_qa(flags=flags, compliance_score=2)}
+        assert route_after_qa(state) == "report"
+
+    def test_compliance_score_3_routes_to_report(self):
+        """Compliance=3 (baseline) routes to normal report."""
+        state = {"qa_scores": _make_qa(flags=[], compliance_score=3)}
+        assert route_after_qa(state) == "report"
+
+    def test_compliance_score_1_with_critical_flag_routes_to_supervisor(self):
+        """Both triggers present: critical flag AND compliance=1. Still supervisor."""
+        flags = [ComplianceFlag(
+            description="Disclosed account info without verification",
+            severity="critical",
+            timestamp_ref="00:09-00:51",
+        )]
+        state = {"qa_scores": _make_qa(flags=flags, compliance_score=1)}
+        assert route_after_qa(state) == "supervisor_review"
+
+    def test_error_takes_priority_over_compliance_score_1(self):
+        """Error in state should route to error even if compliance=1."""
+        state = {
+            "error": "Something failed",
+            "qa_scores": _make_qa(flags=[], compliance_score=1),
+        }
+        assert route_after_qa(state) == "error"

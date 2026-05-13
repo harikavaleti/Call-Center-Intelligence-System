@@ -37,6 +37,7 @@ class CallRecord(Base):
     call_id = Column(String(36), unique=True, nullable=False, index=True)
     status = Column(String(50), nullable=False, default="completed")
     audio_filename = Column(String(255), nullable=True)
+    input_source = Column(String(20), nullable=True, default="upload")  # "upload" or "microphone"
     transcript_text = Column(Text, nullable=True)
     summary_json = Column(Text, nullable=True)
     qa_scores_json = Column(Text, nullable=True)

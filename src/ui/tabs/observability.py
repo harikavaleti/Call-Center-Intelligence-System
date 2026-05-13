@@ -1,9 +1,10 @@
 """
 Observability Tab — Pipeline health dashboard with metric cards, 
-pipeline health status, stage latency, and audit log.
+pipeline health status, stage latency, call analytics table, and audit log.
 
 Matches the mock design with:
 - 4 metric cards (total calls, success rate, avg QA, compliance flags)
+- Call Analytics table (call_id, timestamp, source, status, QA score, compliance)
 - Pipeline health panel with component status
 - Stage latency bars
 - Audit log with color-coded entries
@@ -21,18 +22,24 @@ from src.ui.html_formatters import (
     format_pipeline_health_html,
     format_stage_latency_html,
     format_audit_log_html,
+    format_call_analytics_table_html,
 )
 
 logger = logging.getLogger(__name__)
 
 
-def build_observability_tab(refresh_fn: Callable) -> dict[str, Any]:
-    """Build the Observability tab with rich dashboard."""
+def build_observability_tab(refresh_fn: Callable, analytics_fn: Callable | None = None) -> dict[str, Any]:
+    """Build the Observability tab with rich dashboard and call analytics table."""
     
     with gr.Tab("📊 Observability"):
         # Metric cards row
         metrics_html = gr.HTML(
             value=format_metric_cards_html(0, 0.0, 0.0, 0),
+        )
+        
+        # Call Analytics Table (NEW)
+        analytics_table_html = gr.HTML(
+            value='<div style="text-align:center;color:var(--text-muted);padding:20px;">Click Refresh to load call analytics</div>',
         )
         
         with gr.Row(equal_height=False):
@@ -86,6 +93,12 @@ def build_observability_tab(refresh_fn: Callable) -> dict[str, Any]:
                 # Build metric cards
                 cards = format_metric_cards_html(total, success_rate, avg_score, total_flags)
                 
+                # Build call analytics table
+                analytics_table = '<div style="text-align:center;color:var(--text-muted);padding:20px;">No call data available</div>'
+                if analytics_fn:
+                    analytics_rows = analytics_fn()
+                    analytics_table = format_call_analytics_table_html(analytics_rows)
+                
                 # Build health panel
                 import os
                 tracing = os.environ.get("LANGCHAIN_TRACING_V2", "").lower() == "true"
@@ -113,12 +126,13 @@ def build_observability_tab(refresh_fn: Callable) -> dict[str, Any]:
                 # Audit log
                 audit = format_audit_log_html(audit_rows)
                 
-                return cards, health, latency, audit
+                return cards, analytics_table, health, latency, audit
             
             except Exception as e:
                 logger.error(f"Observability refresh error: {e}")
                 return (
                     format_metric_cards_html(0, 0.0, 0.0, 0),
+                    '<div style="color:var(--accent-red);">Error loading analytics</div>',
                     format_pipeline_health_html({}),
                     format_stage_latency_html({}),
                     f'<div style="color:var(--accent-red);">Error: {e}</div>',
@@ -127,7 +141,7 @@ def build_observability_tab(refresh_fn: Callable) -> dict[str, Any]:
         refresh_btn.click(
             fn=do_refresh,
             inputs=None,
-            outputs=[metrics_html, health_html, latency_html, audit_html],
+            outputs=[metrics_html, analytics_table_html, health_html, latency_html, audit_html],
         )
     
     return {}

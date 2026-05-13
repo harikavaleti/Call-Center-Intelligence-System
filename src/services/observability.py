@@ -154,3 +154,54 @@ LANGCHAIN_PROJECT={project}
 """
     
     return metrics_md, langsmith_md, audit_rows
+
+
+def get_call_analytics_table(engine: Engine, limit: int = 20) -> list[dict]:
+    """
+    Query the most recent call records for the Call Analytics table.
+    
+    Returns a list of dicts with: call_id, processed_at, status, qa_score,
+    compliance_count, max_severity, input_source.
+    """
+    try:
+        with session_scope(engine) as session:
+            records = session.query(CallRecord).order_by(
+                CallRecord.processed_at.desc()
+            ).limit(limit).all()
+            
+            rows = []
+            for r in records:
+                qa_score = None
+                compliance_count = 0
+                max_severity = ""
+                
+                if r.qa_scores_json:
+                    try:
+                        qa_data = json.loads(r.qa_scores_json)
+                        qa_score = qa_data.get("overall_score")
+                        flags = qa_data.get("compliance_flags", [])
+                        compliance_count = len(flags)
+                        if flags:
+                            severity_order = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+                            max_severity = max(
+                                (f.get("severity", "low") for f in flags),
+                                key=lambda s: severity_order.get(s, 0),
+                            )
+                    except (json.JSONDecodeError, TypeError):
+                        pass
+                
+                rows.append({
+                    "call_id": r.call_id,
+                    "processed_at": str(r.processed_at) if r.processed_at else "N/A",
+                    "status": r.status,
+                    "qa_score": qa_score,
+                    "compliance_count": compliance_count,
+                    "max_severity": max_severity,
+                    "input_source": getattr(r, 'input_source', None) or "upload",
+                })
+            
+            return rows
+    
+    except Exception as e:
+        logger.error(f"Error querying call analytics: {e}")
+        return []

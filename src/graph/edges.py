@@ -48,7 +48,19 @@ def route_after_qa(state: PipelineState) -> str:
     """
     After QA scoring: route to report or supervisor review.
     
-    If any compliance flag has severity == "critical" → "supervisor_review"
+    Escalation triggers (ANY of these → "supervisor_review"):
+    1. Any compliance flag has severity == "critical" (LLM-generated)
+    2. Compliance dimension score == 1 (deterministic safety net)
+    
+    WHY THE DETERMINISTIC CHECK?
+    LLMs are non-deterministic. Even when scoring Compliance as 1/5
+    (meaning "Major violations — skips identity verification, shares data
+    unsafely"), the LLM may not always produce a flag with severity="critical".
+    The score-based check ensures critical compliance failures ALWAYS
+    escalate to supervisor review, regardless of LLM flag generation.
+    This follows the same philosophy as the deterministic overall_score
+    override — never trust the LLM for critical routing decisions.
+    
     If QA or summary failed → "error"
     Otherwise → "report"
     """
@@ -56,9 +68,20 @@ def route_after_qa(state: PipelineState) -> str:
         return "error"
     
     qa = state.get("qa_scores")
-    if qa and hasattr(qa, "compliance_flags"):
-        for flag in qa.compliance_flags:
-            if flag.severity == "critical":
-                return "supervisor_review"
+    if qa:
+        # Check 1: LLM-generated critical compliance flags
+        if hasattr(qa, "compliance_flags"):
+            for flag in qa.compliance_flags:
+                if flag.severity == "critical":
+                    return "supervisor_review"
+        
+        # Check 2: Deterministic escalation — Compliance score of 1
+        # A score of 1 means "Major violations" per the rubric.
+        # This is a safety net: even if the LLM forgot to generate a
+        # critical flag, a Compliance score of 1 ALWAYS triggers review.
+        if hasattr(qa, "dimensions"):
+            for dim in qa.dimensions:
+                if dim.dimension.lower() in ("compliance",) and dim.score == 1:
+                    return "supervisor_review"
     
     return "report"

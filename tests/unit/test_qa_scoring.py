@@ -197,8 +197,9 @@ class TestComputeWeightedScore:
         assert result == round(result, 2)
 
     def test_empty_dimensions(self):
-        """Empty dimensions should return 0.0."""
-        assert compute_weighted_score({}) == 0.0
+        """Empty dimensions should return 1.0 (clamped minimum)."""
+        # compute_weighted_score uses max(1.0, ...) so empty input returns 1.0
+        assert compute_weighted_score({}) == 1.0
 
 
 # =============================================================================

@@ -78,6 +78,7 @@ def get_all_calls(
                     "call_id": r.call_id,
                     "status": r.status,
                     "audio_filename": r.audio_filename,
+                    "input_source": getattr(r, 'input_source', None) or "upload",
                     "processed_at": str(r.processed_at) if r.processed_at else "N/A",
                     "qa_score": qa_score,
                     "compliance_count": compliance_count,

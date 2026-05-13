@@ -124,6 +124,13 @@ QA_SCORING_SYSTEM_PROMPT = """You are an expert call center quality assurance ev
   - high: Significant violation requiring immediate attention
   - critical: Serious breach requiring supervisor review (triggers escalation)
 
+## CRITICAL ESCALATION RULES
+- If you score Compliance as 1, you MUST include at least one compliance flag with severity "critical".
+- Skipping identity verification before disclosing account information is ALWAYS a critical violation.
+- Changing account details (address, payment method, email) without identity verification is ALWAYS a critical violation.
+- Disclosing financial information (balance, payment history, interest rates) without verifying the caller is ALWAYS a critical violation.
+- These are non-negotiable — a Compliance score of 1 without a critical flag is an INVALID response.
+
 ## IMPORTANT
 - You MUST provide an overall_score field, but it will be OVERRIDDEN by the deterministic formula.
 - Focus your effort on accurate per-dimension scores and detailed justifications."""
@@ -166,9 +173,13 @@ def compute_weighted_score(dimensions: list[QADimensionScore] | dict[str, QADime
     Accepts either a list of QADimensionScore (from Pydantic model)
     or a dict keyed by dimension name (for convenience).
     """
-    # Convert list to dict keyed by dimension name
+    # Convert list to dict keyed by normalized dimension name
     if isinstance(dimensions, list):
-        dim_dict = {d.dimension: d for d in dimensions}
+        dim_dict = {}
+        for d in dimensions:
+            # Normalize: "Problem Resolution" → "problem_resolution"
+            key = d.dimension.lower().replace(" ", "_")
+            dim_dict[key] = d
     else:
         dim_dict = dimensions
     
@@ -176,7 +187,13 @@ def compute_weighted_score(dimensions: list[QADimensionScore] | dict[str, QADime
     for dim_name, weight in DIMENSION_WEIGHTS.items():
         if dim_name in dim_dict:
             total += dim_dict[dim_name].score * weight
-    return round(total, 2)
+    
+    # If no dimensions matched (shouldn't happen), fall back to average
+    if total == 0.0 and dimensions:
+        if isinstance(dimensions, list) and len(dimensions) > 0:
+            total = sum(d.score for d in dimensions) / len(dimensions)
+    
+    return round(max(1.0, min(5.0, total)), 2)
 
 
 def run_qa_scoring(

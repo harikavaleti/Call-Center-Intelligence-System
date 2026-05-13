@@ -137,36 +137,73 @@ def format_qa(data: dict[str, Any] | Any) -> str:
     parts.append(f"## 📊 Overall QA Score: {overall:.2f} / 5.00\n{stars}")
     
     # Per-Dimension Scores
-    dimensions = d.get("dimensions", {})
+    dimensions = d.get("dimensions", [])
     if dimensions:
         dim_parts = []
         
-        # Display order with weights
-        dim_order = [
-            ("problem_resolution", "Problem Resolution", "30%"),
-            ("empathy", "Empathy", "20%"),
-            ("compliance", "Compliance", "20%"),
-            ("professionalism", "Professionalism", "15%"),
-            ("communication_clarity", "Communication Clarity", "15%"),
-        ]
+        # Weight lookup for display
+        weight_map = {
+            "problem_resolution": "30%",
+            "problem resolution": "30%",
+            "empathy": "20%",
+            "compliance": "20%",
+            "professionalism": "15%",
+            "communication_clarity": "15%",
+            "communication clarity": "15%",
+        }
         
-        for dim_key, dim_label, weight in dim_order:
-            dim_data = dimensions.get(dim_key, {})
-            if isinstance(dim_data, dict):
-                score = dim_data.get("score", "N/A")
-                justification = dim_data.get("justification", "No justification provided.")
-            else:
-                score = "N/A"
-                justification = "No data."
-            
-            score_bar = "█" * int(score) + "░" * (5 - int(score)) if isinstance(score, (int, float)) else "░" * 5
-            dim_parts.append(
-                f"### {dim_label} ({weight}): {score}/5\n"
-                f"`{score_bar}`\n\n"
-                f"{justification}"
-            )
+        # Handle both list of dicts/objects and dict-keyed formats
+        if isinstance(dimensions, list):
+            # dimensions is a list of QADimensionScore dicts
+            for dim_item in dimensions:
+                if isinstance(dim_item, dict):
+                    dim_name = dim_item.get("dimension", "Unknown")
+                    score = dim_item.get("score", "N/A")
+                    justification = dim_item.get("justification", "No justification provided.")
+                elif hasattr(dim_item, "dimension"):
+                    dim_name = dim_item.dimension
+                    score = dim_item.score
+                    justification = dim_item.justification
+                else:
+                    continue
+                
+                dim_key = dim_name.lower().replace(" ", "_")
+                weight = weight_map.get(dim_key, weight_map.get(dim_name.lower(), ""))
+                weight_str = f" ({weight})" if weight else ""
+                
+                score_bar = "█" * int(score) + "░" * (5 - int(score)) if isinstance(score, (int, float)) else "░" * 5
+                dim_parts.append(
+                    f"### {dim_name}{weight_str}: {score}/5\n"
+                    f"`{score_bar}`\n\n"
+                    f"{justification}"
+                )
+        elif isinstance(dimensions, dict):
+            # Legacy dict format: {"professionalism": {"score": 4, ...}}
+            dim_order = [
+                ("problem_resolution", "Problem Resolution", "30%"),
+                ("empathy", "Empathy", "20%"),
+                ("compliance", "Compliance", "20%"),
+                ("professionalism", "Professionalism", "15%"),
+                ("communication_clarity", "Communication Clarity", "15%"),
+            ]
+            for dim_key, dim_label, weight in dim_order:
+                dim_data = dimensions.get(dim_key, {})
+                if isinstance(dim_data, dict):
+                    score = dim_data.get("score", "N/A")
+                    justification = dim_data.get("justification", "No justification provided.")
+                else:
+                    score = "N/A"
+                    justification = "No data."
+                
+                score_bar = "█" * int(score) + "░" * (5 - int(score)) if isinstance(score, (int, float)) else "░" * 5
+                dim_parts.append(
+                    f"### {dim_label} ({weight}): {score}/5\n"
+                    f"`{score_bar}`\n\n"
+                    f"{justification}"
+                )
         
-        parts.append("## 📈 Dimension Scores\n\n" + "\n\n---\n\n".join(dim_parts))
+        if dim_parts:
+            parts.append("## 📈 Dimension Scores\n\n" + "\n\n---\n\n".join(dim_parts))
     
     # Compliance Flags
     flags = d.get("compliance_flags", [])

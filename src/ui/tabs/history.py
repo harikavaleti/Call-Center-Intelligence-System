@@ -1,8 +1,8 @@
 """
-All MP3 History Tab — Browse all analyzed calls with search, filters, and detail view.
+Call History Tab — Browse all analyzed calls (uploaded AND recorded).
 
-LEFT: Paginated call list with search and filters
-RIGHT: Detail panel showing QA scorecard, compliance flags, and downloads
+LEFT: Paginated call list with search, filters, and source indicator
+RIGHT: Detail panel showing QA scorecard, compliance flags, transcript preview, and downloads
 """
 
 from __future__ import annotations
@@ -15,6 +15,26 @@ from typing import Any, Callable
 import gradio as gr
 
 logger = logging.getLogger(__name__)
+
+# Consistent status labels used across the entire app
+STATUS_LABELS = {
+    "completed": ("Report generated", "completed"),
+    "failed": ("Error", "failed"),
+    "flagged_for_review": ("Supervisor review", "flagged"),
+}
+
+
+def _status_pill(status: str) -> str:
+    """Return a consistent status pill HTML."""
+    label, css = STATUS_LABELS.get(status, (status.replace("_", " ").title(), "flagged"))
+    return f'<span class="status-pill {css}">{label}</span>'
+
+
+def _source_icon(source: str) -> str:
+    """Return an icon for the input source."""
+    if source == "microphone":
+        return '<span title="Recorded via microphone" style="font-size:1.2em;margin-right:8px;">🎤</span>'
+    return '<span title="Uploaded file" style="font-size:1.2em;margin-right:8px;">📁</span>'
 
 
 def _render_call_list(calls: list[dict], total: int, page: int, per_page: int) -> str:
@@ -29,20 +49,17 @@ def _render_call_list(calls: list[dict], total: int, page: int, per_page: int) -
         filename = c.get("audio_filename", "")
         qa_score = c.get("qa_score")
         processed = c.get("processed_at", "")
-        
-        # Status pill
-        pill_class = "completed" if status == "completed" else "failed" if status == "failed" else "flagged"
-        pill_label = "Report generated" if status == "completed" else "Error" if status == "failed" else "Supervisor review"
+        source = c.get("input_source", "upload")
         
         # Score display
         score_html = f'<span class="call-score">{qa_score:.1f}<span class="max">/5</span></span>' if qa_score else '<span style="color:var(--text-muted);">N/A</span>'
         
         items.append(f'''<div class="history-item" data-callid="{html_lib.escape(call_id)}">
-            <div style="font-size:1.2em;margin-right:8px;">🎵</div>
+            {_source_icon(source)}
             <div class="call-info">
                 <div class="call-id">{html_lib.escape(call_id[:20])}</div>
                 <div class="call-meta">{html_lib.escape(filename or "")} · {html_lib.escape(processed[:16] if processed else "")}</div>
-                <div style="margin-top:4px;"><span class="status-pill {pill_class}">{pill_label}</span></div>
+                <div style="margin-top:4px;">{_status_pill(status)}</div>
             </div>
             {score_html}
         </div>''')
@@ -67,7 +84,29 @@ def _render_detail(call_data: dict | None) -> str:
     filename = call_data.get("audio_filename", "N/A")
     processed = call_data.get("processed_at", "N/A")
     
-    pill_class = "completed" if status == "completed" else "failed" if status == "failed" else "flagged"
+    # Header with status pill
+    header_html = f'''<div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-weight:700;font-size:1.1em;">{html_lib.escape(call_id)}</span>
+            {_status_pill(status)}
+        </div>
+        <div style="font-size:0.85em;color:var(--text-muted);margin-bottom:16px;">
+            {html_lib.escape(str(filename))} · {html_lib.escape(str(processed))}
+        </div>
+    </div>'''
+    
+    # Transcript preview
+    transcript_html = ""
+    transcript_text = call_data.get("transcript_text", "")
+    if transcript_text:
+        # Show first ~300 chars as preview
+        preview = transcript_text[:300]
+        if len(transcript_text) > 300:
+            preview += "..."
+        transcript_html = f'''<div class="panel">
+            <div class="panel-title">Transcript Preview</div>
+            <div style="white-space:pre-wrap;font-family:monospace;font-size:0.82em;color:var(--text-secondary);max-height:150px;overflow-y:auto;">{html_lib.escape(preview)}</div>
+        </div>'''
     
     # QA Scorecard
     qa_html = ""
@@ -131,26 +170,17 @@ def _render_detail(call_data: dict | None) -> str:
                 {"".join(flag_cards)}
             </div>'''
     
-    return f'''<div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span style="font-weight:700;font-size:1.1em;">{html_lib.escape(call_id)}</span>
-            <span class="status-pill {pill_class}">{html_lib.escape(status)}</span>
-        </div>
-        <div style="font-size:0.85em;color:var(--text-muted);margin-bottom:16px;">
-            {html_lib.escape(str(filename))} · {html_lib.escape(str(processed))}
-        </div>
-    </div>
-    {qa_html}'''
+    return f'{header_html}{transcript_html}{qa_html}'
 
 
 def build_history_tab(get_calls_fn: Callable, get_detail_fn: Callable) -> dict[str, Any]:
-    """Build the All MP3 History tab."""
+    """Build the Call History tab."""
     
-    with gr.Tab("📋 All MP3 History"):
+    with gr.Tab("📋 Call History") as history_tab:
         with gr.Row():
             search_box = gr.Textbox(
                 label="Search",
-                placeholder="Search call ID, agent, department...",
+                placeholder="Search call ID, filename, department...",
                 scale=3,
             )
             outcome_filter = gr.Dropdown(
@@ -164,7 +194,7 @@ def build_history_tab(get_calls_fn: Callable, get_detail_fn: Callable) -> dict[s
             # LEFT: Call list
             with gr.Column(scale=1, min_width=320):
                 call_list_html = gr.HTML(
-                    value='<div style="text-align:center;color:var(--text-muted);padding:40px;">Click Refresh to load call history</div>',
+                    value='<div style="text-align:center;color:var(--text-muted);padding:40px;">Loading call history...</div>',
                 )
                 with gr.Row():
                     prev_btn = gr.Button("← Prev", size="sm", scale=1)
@@ -208,6 +238,13 @@ def build_history_tab(get_calls_fn: Callable, get_detail_fn: Callable) -> dict[s
                 return '<div style="text-align:center;color:var(--text-muted);padding:60px;">Select a call to view details</div>'
             detail = get_detail_fn(call_id)
             return _render_detail(detail)
+        
+        # Auto-load on tab select
+        history_tab.select(
+            fn=load_calls,
+            inputs=[search_box, outcome_filter, page_display],
+            outputs=[call_list_html, call_selector, page_display, current_page, current_calls],
+        )
         
         # Wire events
         refresh_btn.click(

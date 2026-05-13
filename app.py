@@ -24,7 +24,7 @@ from src.database.connection import get_engine, init_db
 from src.graph.workflow import compile_workflow
 from src.security.audit import AuditLogger
 from src.services.pipeline import process_call
-from src.services.observability import get_observability_dashboard
+from src.services.observability import get_observability_dashboard, get_call_analytics_table
 from src.services.history import get_all_calls, get_call_detail
 
 import gradio as gr
@@ -72,7 +72,7 @@ with gr.Blocks(title="Call Center Intelligence System") as demo:
     
     build_analyze_tab(_process)
     build_history_tab(_get_calls, _get_detail)
-    build_observability_tab(_refresh)
+    build_observability_tab(_refresh, analytics_fn=lambda: get_call_analytics_table(db_engine))
 
 if __name__ == "__main__":
     server = "0.0.0.0" if os.environ.get("SPACE_ID") else "127.0.0.1"

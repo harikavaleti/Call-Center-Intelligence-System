@@ -391,6 +391,91 @@ def format_pipeline_health_html(health_data: dict) -> str:
     </div>'''
 
 
+def format_call_analytics_table_html(rows: list[dict]) -> str:
+    """
+    Render a Call Analytics table for the Observability tab.
+    
+    Each row contains: call_id, timestamp, status, qa_score, compliance info, source.
+    """
+    if not rows:
+        return '<div style="text-align:center;color:var(--text-muted);padding:20px;">No call records yet</div>'
+    
+    # Status pill helper
+    status_labels = {
+        "completed": ("Report generated", "completed"),
+        "failed": ("Error", "failed"),
+        "flagged_for_review": ("Supervisor review", "flagged"),
+    }
+    
+    def _pill(status: str) -> str:
+        label, css = status_labels.get(status, (status.replace("_", " ").title(), "flagged"))
+        return f'<span class="status-pill {css}" style="font-size:0.75em;">{label}</span>'
+    
+    def _source_badge(source: str) -> str:
+        if source == "microphone":
+            return '<span title="Recorded" style="font-size:0.9em;">🎤</span>'
+        return '<span title="Uploaded" style="font-size:0.9em;">📁</span>'
+    
+    def _compliance_badge(count: int, max_severity: str) -> str:
+        if count == 0:
+            return '<span style="color:var(--accent-green);font-size:0.85em;">✅ None</span>'
+        sev_colors = {
+            "critical": "var(--accent-red)",
+            "high": "var(--bar-red)",
+            "medium": "var(--bar-amber)",
+            "low": "var(--text-muted)",
+        }
+        color = sev_colors.get(max_severity, "var(--text-muted)")
+        return f'<span style="color:{color};font-weight:600;font-size:0.85em;">{count} ({max_severity})</span>'
+    
+    header = '''<tr>
+        <th style="text-align:left;padding:8px 10px;border-bottom:2px solid var(--border);">Call ID</th>
+        <th style="text-align:left;padding:8px 10px;border-bottom:2px solid var(--border);">Timestamp</th>
+        <th style="text-align:center;padding:8px 10px;border-bottom:2px solid var(--border);">Source</th>
+        <th style="text-align:center;padding:8px 10px;border-bottom:2px solid var(--border);">Status</th>
+        <th style="text-align:center;padding:8px 10px;border-bottom:2px solid var(--border);">QA Score</th>
+        <th style="text-align:center;padding:8px 10px;border-bottom:2px solid var(--border);">Compliance</th>
+    </tr>'''
+    
+    body_rows = []
+    for r in rows:
+        call_id = r.get("call_id", "N/A")
+        ts = r.get("processed_at", "N/A")
+        # Truncate timestamp to date + time
+        ts_short = ts[:19] if len(ts) >= 19 else ts
+        status = r.get("status", "N/A")
+        qa_score = r.get("qa_score")
+        compliance_count = r.get("compliance_count", 0)
+        max_severity = r.get("max_severity", "")
+        source = r.get("input_source", "upload")
+        
+        # QA score with color
+        if qa_score is not None:
+            score_color = "var(--bar-green)" if qa_score >= 4 else "var(--bar-amber)" if qa_score >= 3 else "var(--bar-red)"
+            score_html = f'<span style="color:{score_color};font-weight:700;">{qa_score:.1f}</span>'
+        else:
+            score_html = '<span style="color:var(--text-muted);">—</span>'
+        
+        body_rows.append(f'''<tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:6px 10px;font-family:monospace;font-size:0.82em;">{html_lib.escape(call_id[:16])}…</td>
+            <td style="padding:6px 10px;font-size:0.82em;">{html_lib.escape(ts_short)}</td>
+            <td style="padding:6px 10px;text-align:center;">{_source_badge(source)}</td>
+            <td style="padding:6px 10px;text-align:center;">{_pill(status)}</td>
+            <td style="padding:6px 10px;text-align:center;">{score_html}</td>
+            <td style="padding:6px 10px;text-align:center;">{_compliance_badge(compliance_count, max_severity)}</td>
+        </tr>''')
+    
+    return f'''<div class="panel">
+        <div class="panel-title">CALL ANALYTICS · RECENT 20</div>
+        <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;">
+                {header}
+                {"".join(body_rows)}
+            </table>
+        </div>
+    </div>'''
+
+
 def format_stage_latency_html(latency_data: dict[str, float]) -> str:
     """Render stage latency bars."""
     stages = [

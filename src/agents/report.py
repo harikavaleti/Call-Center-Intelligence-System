@@ -74,6 +74,7 @@ def persist_report(report: CallReport, engine: Engine) -> None:
             call_id=report.call_id,
             status=report.status,
             audio_filename=report.audio_filename or (report.intake.detected_format if report.intake else None),
+            input_source=getattr(report, 'input_source', None) or "upload",
             transcript_text=report.transcription.full_text if report.transcription else None,
             summary_json=report.summary.model_dump_json() if report.summary else None,
             qa_scores_json=report.qa_scores.model_dump_json() if report.qa_scores else None,

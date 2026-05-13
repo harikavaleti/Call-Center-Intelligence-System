@@ -395,3 +395,4 @@ class PipelineState(TypedDict, total=False):
     report: CallReport
     error: str
     status: str
+    input_source: str  # "upload" or "microphone"

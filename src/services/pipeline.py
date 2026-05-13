@@ -118,10 +118,21 @@ def process_call(
         with open(tmp.name, "rb") as f:
             audio_bytes = f.read()
         
+        # Build a human-readable filename
+        from datetime import datetime as _dt
+        ts_label = _dt.now().strftime("%Y%m%d_%H%M%S")
+        parts = []
+        if caller_id and caller_id.strip():
+            parts.append(caller_id.strip().replace(" ", "-"))
+        if department and department.strip():
+            parts.append(department.strip().replace(" ", "-"))
+        parts.append(ts_label)
+        friendly_name = "_".join(parts) + ".wav"
+        
         # Build AudioInput
         audio = AudioInput(
             audio_data=audio_bytes,
-            filename=f"recording_{os.path.basename(tmp.name)}",
+            filename=friendly_name,
             caller_id=caller_id or None,
             department=department or None,
         )
@@ -129,6 +140,7 @@ def process_call(
         # Invoke the pipeline
         pipeline_state: PipelineState = {
             "audio_input": audio,
+            "input_source": "microphone",
         }
         
         final_state = workflow.invoke(pipeline_state)
