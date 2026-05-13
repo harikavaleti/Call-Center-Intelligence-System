@@ -91,29 +91,37 @@ THEME_CSS = """
    ============================================================ */
 .gradio-container {
     max-width: 100% !important;
+    min-height: 100vh !important;
     background: var(--bg-primary) !important;
     color: var(--text-primary) !important;
 }
 
+.gradio-container > .main {
+    min-height: 100vh !important;
+}
+
 .contain {
     max-width: 1400px !important;
+    min-height: calc(100vh - 60px) !important;
     margin: 0 auto !important;
 }
 
 /* ============================================================
    FIXED TAB LAYOUT — Prevent expand/contract on tab switch
    ============================================================ */
-/* Main top-level tabs: fixed height viewport */
-.gradio-container .tabs > .tabitem {
-    min-height: calc(100vh - 140px) !important;
-    max-height: calc(100vh - 140px) !important;
+/* All top-level tab panels hold a consistent viewport-height slice.
+   Content scrolls inside; the outer page never resizes between tabs. */
+.tabitem {
+    min-height: calc(100vh - 180px) !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
 }
 
-/* Inner sub-tabs (Transcript, Summary, QA, etc.) also fixed */
-.tabitem .tabs > .tabitem {
-    min-height: 500px !important;
+/* Sub-tabs (Transcript, Summary, QA, etc.) scroll inside their own area */
+.tabitem .tabitem {
+    min-height: 480px !important;
     max-height: calc(100vh - 320px) !important;
     overflow-y: auto !important;
 }
