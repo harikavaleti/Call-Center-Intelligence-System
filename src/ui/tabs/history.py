@@ -177,11 +177,12 @@ def build_history_tab(get_calls_fn: Callable, get_detail_fn: Callable) -> dict[s
     """Build the Call History tab."""
     
     with gr.Tab("📋 Call History") as history_tab:
+        # TOP ROW: Search, filter, and call selector — always visible
         with gr.Row():
             search_box = gr.Textbox(
                 label="Search",
                 placeholder="Search call ID, filename, department...",
-                scale=3,
+                scale=2,
             )
             outcome_filter = gr.Dropdown(
                 label="Outcome",
@@ -189,9 +190,15 @@ def build_history_tab(get_calls_fn: Callable, get_detail_fn: Callable) -> dict[s
                 value="All outcomes",
                 scale=1,
             )
+            call_selector = gr.Dropdown(
+                label="📋 Select Call ID to view details",
+                choices=[],
+                interactive=True,
+                scale=2,
+            )
         
         with gr.Row(equal_height=False):
-            # LEFT: Call list
+            # LEFT: Call list (scrollable)
             with gr.Column(scale=1, min_width=320):
                 call_list_html = gr.HTML(
                     value='<div style="text-align:center;color:var(--text-muted);padding:40px;">Loading call history...</div>',
@@ -205,13 +212,8 @@ def build_history_tab(get_calls_fn: Callable, get_detail_fn: Callable) -> dict[s
             
             # RIGHT: Detail panel
             with gr.Column(scale=2, min_width=400):
-                call_selector = gr.Dropdown(
-                    label="Select Call ID to view details",
-                    choices=[],
-                    interactive=True,
-                )
                 detail_html = gr.HTML(
-                    value='<div style="text-align:center;color:var(--text-muted);padding:60px;">Select a call to view details</div>',
+                    value='<div style="text-align:center;color:var(--text-muted);padding:60px;">Select a call from the dropdown above to view details</div>',
                 )
         
         # State
