@@ -101,6 +101,24 @@ THEME_CSS = """
 }
 
 /* ============================================================
+   FIXED TAB LAYOUT — Prevent expand/contract on tab switch
+   ============================================================ */
+/* Main top-level tabs: fixed height viewport */
+.gradio-container .tabs > .tabitem {
+    min-height: calc(100vh - 140px) !important;
+    max-height: calc(100vh - 140px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+/* Inner sub-tabs (Transcript, Summary, QA, etc.) also fixed */
+.tabitem .tabs > .tabitem {
+    min-height: 500px !important;
+    max-height: calc(100vh - 320px) !important;
+    overflow-y: auto !important;
+}
+
+/* ============================================================
    HEADER
    ============================================================ */
 .app-header {
