@@ -187,8 +187,27 @@ def process_call(
             result._qa_obj = qa_scores
             result.qa_md = format_qa(qa_scores)
         
-        # Extract stage timings if available
-        result._stage_timings = final_state.get("stage_timings", {})
+        # Build stage timings from what completed in the pipeline state.
+        # The workflow nodes don't track wall-clock per-stage, so we infer
+        # which stages ran based on what data is present in the final state.
+        inferred_timings: dict[str, float] = {}
+        if final_state.get("intake"):
+            inferred_timings["intake"] = 0.0
+        if final_state.get("transcription"):
+            inferred_timings["transcription"] = 0.0
+            # If transcription exists, injection check ran (it's always after transcription)
+            inferred_timings["injection_check"] = 0.0
+            # PII redaction also ran if we got past injection check
+            inferred_timings["pii_redaction"] = 0.0
+        if final_state.get("summary"):
+            inferred_timings["summarization"] = 0.0
+        if final_state.get("qa_scores"):
+            inferred_timings["qa_scoring"] = 0.0
+        if final_state.get("report"):
+            inferred_timings["report"] = 0.0
+        
+        # Use explicit stage_timings from workflow if available, else inferred
+        result._stage_timings = final_state.get("stage_timings") or inferred_timings
         
         # Generate downloadable files
         report = final_state.get("report")

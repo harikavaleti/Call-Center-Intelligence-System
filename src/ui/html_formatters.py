@@ -99,17 +99,22 @@ def format_pipeline_progress_html(stage_timings: dict[str, float] | None, status
     completed_count = sum(1 for _, key in stages if key in timings)
     total = len(stages)
     
+    # Track whether we've found the first failed stage
+    found_failure = False
+    
     rows = []
     for name, key in stages:
         if key in timings:
             dot_class = "green"
-            time_str = f"{timings[key]:.1f}s"
-        elif status == "failed":
-            dot_class = "red" if completed_count < total else "gray"
+            val = timings[key]
+            time_str = f"{val:.1f}s" if val > 0 else "✓"
+        elif status == "failed" and not found_failure:
+            dot_class = "red"
+            time_str = "✗"
+            found_failure = True  # Only mark the first missing stage as red
+        elif status == "failed" and found_failure:
+            dot_class = "gray"
             time_str = ""
-            # Only mark the first missing stage as red
-            if dot_class == "red":
-                completed_count = total  # prevent further red dots
         else:
             dot_class = "gray"
             time_str = ""
